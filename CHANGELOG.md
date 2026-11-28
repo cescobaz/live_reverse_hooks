@@ -8,7 +8,7 @@ First release.
   `build_to/3` and `put_uri/2`; `build/3` keeps the params of the other
   hooks.
 - Assign keys, query params and events can't be used twice, across the
-  hooks.
+  hooks. `LiveReverseHooks.Names` lets a hook of your own claim its names.
 - `LiveReverseHooks.Search`: binds a search text to a URL param and a form
   event, with `get_search/2`, `search?/2` and `build_params/2`; a new
   search drops the `:drop_params_on_change` params, and a module that

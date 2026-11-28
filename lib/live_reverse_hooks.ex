@@ -6,5 +6,7 @@ defmodule LiveReverseHooks do
     * `LiveReverseHooks.Search` - binds a search text to a URL param and a
       form event.
     * `LiveReverseHooks.Pagination` - binds the current page to a URL param.
+    * `LiveReverseHooks.Names` - the assigns, URL params and events the
+      hooks of a LiveView can't share.
   """
 end
