@@ -48,7 +48,7 @@ defmodule LiveReverseHooks.Search do
   """
   use LiveReverse
   import Phoenix.LiveView, only: [push_patch: 2]
-  alias LiveReverseHooks.{Names, Params}
+  alias LiveReverseHooks.{Hook, Names, Params}
   alias Phoenix.LiveView.Socket
 
   @defaults [
@@ -116,8 +116,6 @@ defmodule LiveReverseHooks.Search do
   @impl true
   def mount(arg, _params, _session, socket) do
     opts = opts(arg)
-
-    Names.validate_opts!(opts, @defaults, "search")
 
     socket =
       socket
@@ -198,8 +196,7 @@ defmodule LiveReverseHooks.Search do
   defp names(opts),
     do: [assign: opts[:key], event: opts[:event], param: opts[:search_param]]
 
-  defp opts(:default), do: @defaults
-  defp opts(opts) when is_list(opts), do: Keyword.merge(@defaults, opts)
+  defp opts(arg), do: Hook.validate!(arg, @defaults, __MODULE__)
 
   defp assign_search(socket, key, search), do: assign(socket, key, empty_to_nil(search))
 

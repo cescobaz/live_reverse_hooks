@@ -9,6 +9,10 @@ First release.
   hooks.
 - Assign keys, query params and events can't be used twice, across the
   hooks. `LiveReverseHooks.Names` lets a hook of your own claim its names.
+- `LiveReverseHooks.Hook`: functions for writing a hook, `validate!/3` for
+  its options, `assign!/3` and `assigns!/3` for the assigns it reads,
+  `state/3`, `put_state/3` and `delete_state/2` for the state it keeps in
+  the socket.
 - `LiveReverseHooks.Search`: binds a search text to a URL param and a form
   event, with `get_search/2`, `search?/2` and `build_params/2`; a new
   search drops the `:drop_params_on_change` params, and a module that

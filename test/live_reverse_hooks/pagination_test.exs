@@ -245,7 +245,7 @@ defmodule LiveReverseHooks.PaginationTest do
   end
 
   test "raises on unknown options" do
-    assert_raise ArgumentError, ~r/unknown pagination options \[:param\]/, fn ->
+    assert_raise ArgumentError, ~r/unknown LiveReverseHooks.Pagination options \[:param\]/, fn ->
       mount(socket(), param: "p")
     end
   end

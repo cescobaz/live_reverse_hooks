@@ -134,7 +134,7 @@ defmodule LiveReverseHooks.SearchTest do
     assert {:halt, socket} = run_handle_event(socket, "search", %{"form" => %{"q" => "z"}})
     assert {:live, :patch, %{to: "/a?search=z"}} = socket.redirected
 
-    assert_raise ArgumentError, ~r/unknown search options \[:param\]/, fn ->
+    assert_raise ArgumentError, ~r/unknown LiveReverseHooks.Search options \[:param\]/, fn ->
       mount(socket(), param: "q")
     end
   end

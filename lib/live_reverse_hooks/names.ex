@@ -18,16 +18,6 @@ defmodule LiveReverseHooks.Names do
   import Phoenix.LiveView, only: [put_private: 3]
 
   @doc """
-  Raises on `opts` keys missing from `defaults`.
-  """
-  def validate_opts!(opts, defaults, hook) do
-    case Keyword.keys(opts) -- Keyword.keys(defaults) do
-      [] -> :ok
-      unknown -> raise ArgumentError, "unknown #{hook} options #{inspect(unknown)}"
-    end
-  end
-
-  @doc """
   Marks `names` as used, raising `ArgumentError` if one already is.
   `nil` names are skipped.
 

@@ -8,5 +8,7 @@ defmodule LiveReverseHooks do
     * `LiveReverseHooks.Pagination` - binds the current page to a URL param.
     * `LiveReverseHooks.Names` - the assigns, URL params and events the
       hooks of a LiveView can't share.
+    * `LiveReverseHooks.Hook` - functions for writing a hook: its options,
+      the assigns it reads and the state it keeps in the socket.
   """
 end

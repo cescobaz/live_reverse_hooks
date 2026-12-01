@@ -66,8 +66,8 @@ defmodule LiveReverseHooks.Pagination do
       `"size"`.
   """
   use LiveReverse
-  import Phoenix.LiveView, only: [push_patch: 2, put_private: 3]
-  alias LiveReverseHooks.{Names, Params}
+  import Phoenix.LiveView, only: [push_patch: 2]
+  alias LiveReverseHooks.{Hook, Names, Params}
 
   @defaults [
     key: :page,
@@ -176,15 +176,10 @@ defmodule LiveReverseHooks.Pagination do
     opts = opts(arg)
     key = opts[:key]
 
-    Names.validate_opts!(opts, @defaults, "pagination")
-
     socket =
       socket
       |> Names.claim!(names(opts))
-      |> put_private(
-        private_key(key),
-        Map.new(Keyword.take(opts, [:page_param, :page_size_param, :page_size]))
-      )
+      |> Hook.put_state(id(key), Map.take(opts, [:page_param, :page_size_param, :page_size]))
       |> assign_new(key, fn -> %{page: 1, size: opts[:page_size]} end)
 
     {:cont, socket}
@@ -193,8 +188,7 @@ defmodule LiveReverseHooks.Pagination do
   @impl true
   def unmount(arg, socket) do
     opts = opts(arg)
-    socket = %{socket | private: Map.delete(socket.private, private_key(opts[:key]))}
-    Names.release(socket, names(opts))
+    socket |> Hook.delete_state(id(opts[:key])) |> Names.release(names(opts))
   end
 
   @impl true
@@ -243,7 +237,7 @@ defmodule LiveReverseHooks.Pagination do
     end
   end
 
-  defp private_key(key), do: {__MODULE__, key}
+  defp id(key), do: {__MODULE__, key}
 
   defp names(opts) do
     [
@@ -255,7 +249,7 @@ defmodule LiveReverseHooks.Pagination do
   end
 
   defp config!(socket, key) do
-    case socket.private[private_key(key)] do
+    case Hook.state(socket, id(key)) do
       nil -> raise ArgumentError, "pagination #{inspect(key)} is not mounted"
       config -> config
     end
@@ -266,8 +260,7 @@ defmodule LiveReverseHooks.Pagination do
     socket.assigns[key]
   end
 
-  defp opts(:default), do: @defaults
-  defp opts(opts) when is_list(opts), do: Keyword.merge(@defaults, opts)
+  defp opts(arg), do: Hook.validate!(arg, @defaults, __MODULE__)
 
   defp parse_positive(value, default) when is_binary(value) do
     case Integer.parse(value) do
