@@ -6,7 +6,28 @@ defmodule LiveReverseHooks.HookTest do
 
   @defaults [key: :required, limit: 20, event: nil]
 
-  defp socket, do: %Socket{private: %{lifecycle: %Lifecycle{}, live_temp: %{}}}
+  defmodule Fixed do
+    use LiveReverse
+    use LiveReverseHooks.Hook, names: [assign: :query, event: "go", state: __MODULE__]
+
+    @impl true
+    def handle_params(_arg, _params, _uri, socket),
+      do: {:cont, socket |> Hook.put_state(__MODULE__, :seen) |> assign(:query, %{})}
+  end
+
+  defmodule Overridden do
+    use LiveReverse
+    use LiveReverseHooks.Hook, names: [assign: :cart]
+
+    @impl true
+    def mount(arg, params, session, socket) do
+      {:cont, socket} = super(arg, params, session, socket)
+      {:cont, assign(socket, :cart, [])}
+    end
+  end
+
+  defp socket,
+    do: %Socket{router: __MODULE__, private: %{lifecycle: %Lifecycle{}, live_temp: %{}}}
 
   test "validate!/3 returns the options over the defaults, as a map" do
     assert Hook.validate!([key: :items], @defaults, MyHook) ==
@@ -53,6 +74,42 @@ defmodule LiveReverseHooks.HookTest do
 
     assert_raise ArgumentError, ~r/MyHook needs the :query assign/, fn ->
       Hook.assigns!(socket, [id: :user_id, query: :query], MyHook)
+    end
+  end
+
+  test "use with :names defines the mount/4 and unmount/2 of the names" do
+    {:cont, socket} = Fixed.on_mount(:default, %{}, %{}, socket())
+
+    assert Names.used(socket, :assign) == [:query]
+    assert Names.used(socket, :event) == ["go"]
+
+    assert_raise ArgumentError, ~r/assign :query is already used/, fn ->
+      LiveReverseHooks.Search.on_mount([key: :query], %{}, %{}, socket)
+    end
+
+    {:cont, socket} = Fixed.handle_params(:default, %{}, "http://h/", socket)
+    assert Hook.state(socket, Fixed) == :seen
+
+    socket = LiveReverse.detach(socket, Fixed)
+    assert Names.used(socket, :assign) == []
+    assert Hook.state(socket, Fixed) == nil
+  end
+
+  test "the mount/4 of use with :names can be overridden" do
+    {:cont, socket} = Overridden.on_mount(:default, %{}, %{}, socket())
+
+    assert socket.assigns.cart == []
+    assert Names.used(socket, :assign) == [:cart]
+    assert Names.used(LiveReverse.detach(socket, Overridden), :assign) == []
+  end
+
+  test "use needs :names and nothing else" do
+    assert_raise ArgumentError, ~r/needs the :names option/, fn ->
+      Code.eval_string("defmodule NoNames do use LiveReverseHooks.Hook end")
+    end
+
+    assert_raise ArgumentError, ~r/unknown options \[:name\]/, fn ->
+      Code.eval_string("defmodule BadOption do use LiveReverseHooks.Hook, names: [], name: 1 end")
     end
   end
 

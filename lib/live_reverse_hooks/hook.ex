@@ -33,11 +33,50 @@ defmodule LiveReverseHooks.Hook do
       end
 
   `hook` is the module of the hook: it is named in the error messages.
+
+  ## A hook with fixed names
+
+  `use LiveReverseHooks.Hook, names: names`, after `use LiveReverse`,
+  defines the `mount/4` that claims `names` with `mount/2` and the
+  `unmount/2` that releases them with `unmount/2`. Both can be overridden.
+
+      LiveReverse.inline MakeQuery do
+        use LiveReverseHooks.Hook, names: [assign: :query]
+
+        @impl true
+        def handle_params(_arg, params, _uri, socket),
+          do: {:cont, assign(socket, :query, params["q"])}
+      end
   """
 
   import Phoenix.LiveView, only: [put_private: 3]
 
   alias LiveReverseHooks.Names
+
+  defmacro __using__(opts) do
+    names =
+      case Keyword.pop(opts, :names) do
+        {nil, _opts} ->
+          raise ArgumentError, "use LiveReverseHooks.Hook needs the :names option"
+
+        {names, []} ->
+          names
+
+        {_names, unknown} ->
+          raise ArgumentError, "unknown options #{inspect(Keyword.keys(unknown))}"
+      end
+
+    quote do
+      @impl LiveReverse
+      def mount(_arg, _params, _session, socket),
+        do: {:cont, LiveReverseHooks.Hook.mount(socket, unquote(names))}
+
+      @impl LiveReverse
+      def unmount(_arg, socket), do: LiveReverseHooks.Hook.unmount(socket, unquote(names))
+
+      defoverridable mount: 4, unmount: 2
+    end
+  end
 
   @doc """
   Returns the options of a hook as a map: `arg` (the `on_mount` argument,

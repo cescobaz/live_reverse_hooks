@@ -12,7 +12,9 @@ First release.
 - `LiveReverseHooks.Hook`: functions for writing a hook, `validate!/3` for
   its options, `mount/2` and `unmount/2` for its names, `assign!/3` and
   `assigns!/3` for the assigns it reads, `state/3`, `put_state/3` and
-  `delete_state/2` for the state it keeps in the socket.
+  `delete_state/2` for the state it keeps in the socket. `use
+  LiveReverseHooks.Hook, names: names` defines the `mount/4` and
+  `unmount/2` of a hook with fixed names.
 - The kinds of a name are `:assign`, `:param`, `:event`, `:stream`,
   `:upload` and `:state`; another kind raises. A state id is a name:
   `put_state/3` raises on an id that is not claimed.
