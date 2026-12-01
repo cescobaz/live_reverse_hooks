@@ -2,9 +2,16 @@ defmodule LiveReverseHooks.Names do
   @moduledoc """
   The names two hooks of a LiveView can't share.
 
-  A name is a `{kind, name}` tuple: `{:assign, key}`, `{:param, name}`
-  (the hooks share the URL query) or `{:event, name}`. A hook claims its
-  names in `mount/4` and releases them in `unmount/2`:
+  A name is a `{kind, name}` tuple. The kinds:
+
+    * `:assign` - an assign key
+    * `:param` - a URL query param (the hooks share the URL query)
+    * `:event` - an event
+    * `:stream` - the name of a stream
+    * `:upload` - the name of an upload
+    * `:state` - an id of `LiveReverseHooks.Hook.put_state/3`
+
+  A hook claims its names in `mount/4` and releases them in `unmount/2`:
 
       def mount(_arg, _params, _session, socket),
         do: {:cont, Names.claim!(socket, assign: :cart, event: "add_to_cart")}
@@ -17,13 +24,19 @@ defmodule LiveReverseHooks.Names do
 
   import Phoenix.LiveView, only: [put_private: 3]
 
+  @kinds [:assign, :param, :event, :stream, :upload, :state]
+
   @doc """
-  Marks `names` as used, raising `ArgumentError` if one already is.
-  `nil` names are skipped.
+  Marks `names` as used, raising `ArgumentError` if one already is, or
+  on an unknown kind. `nil` names are skipped.
 
       Names.claim!(socket, assign: :cart, param: "cart", event: nil)
   """
   def claim!(socket, names) do
+    for {kind, _name} <- names, kind not in @kinds do
+      raise ArgumentError, "unknown kind #{inspect(kind)}, the kinds are #{inspect(@kinds)}"
+    end
+
     names = reject_nil(names)
     used = used(socket)
 

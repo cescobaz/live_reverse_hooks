@@ -20,7 +20,7 @@ defmodule LiveReverseHooks.Params do
   """
   use LiveReverse, attach: :once
   import Phoenix.LiveView, only: [put_private: 3]
-  alias LiveReverseHooks.Names
+  alias LiveReverseHooks.{Hook, Names}
   alias Phoenix.LiveView.Socket
 
   @uri_key {__MODULE__, :uri}
@@ -114,14 +114,14 @@ defmodule LiveReverseHooks.Params do
 
     socket =
       socket
-      |> Names.claim!(names(bindings))
+      |> Hook.mount(names(bindings))
       |> assign_defaults(bindings)
 
     {:cont, socket}
   end
 
   @impl true
-  def unmount(bindings, socket), do: Names.release(socket, names(bindings))
+  def unmount(bindings, socket), do: Hook.unmount(socket, names(bindings))
 
   @impl true
   def handle_params(groups, params, uri, socket) do

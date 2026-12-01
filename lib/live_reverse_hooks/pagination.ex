@@ -67,7 +67,7 @@ defmodule LiveReverseHooks.Pagination do
   """
   use LiveReverse
   import Phoenix.LiveView, only: [push_patch: 2]
-  alias LiveReverseHooks.{Hook, Names, Params}
+  alias LiveReverseHooks.{Hook, Params}
 
   @defaults [
     key: :page,
@@ -178,7 +178,7 @@ defmodule LiveReverseHooks.Pagination do
 
     socket =
       socket
-      |> Names.claim!(names(opts))
+      |> Hook.mount(names(opts))
       |> Hook.put_state(id(key), Map.take(opts, [:page_param, :page_size_param, :page_size]))
       |> assign_new(key, fn -> %{page: 1, size: opts[:page_size]} end)
 
@@ -186,10 +186,7 @@ defmodule LiveReverseHooks.Pagination do
   end
 
   @impl true
-  def unmount(arg, socket) do
-    opts = opts(arg)
-    socket |> Hook.delete_state(id(opts[:key])) |> Names.release(names(opts))
-  end
+  def unmount(arg, socket), do: Hook.unmount(socket, names(opts(arg)))
 
   @impl true
   def handle_params(arg, params, uri, socket) do
@@ -244,7 +241,8 @@ defmodule LiveReverseHooks.Pagination do
       assign: opts[:key],
       event: opts[:event],
       param: opts[:page_param],
-      param: opts[:page_size_param]
+      param: opts[:page_size_param],
+      state: id(opts[:key])
     ]
   end
 

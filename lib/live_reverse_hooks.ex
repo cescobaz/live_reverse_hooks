@@ -9,6 +9,6 @@ defmodule LiveReverseHooks do
     * `LiveReverseHooks.Names` - the assigns, URL params and events the
       hooks of a LiveView can't share.
     * `LiveReverseHooks.Hook` - functions for writing a hook: its options,
-      the assigns it reads and the state it keeps in the socket.
+      its names, the assigns it reads and the state it keeps in the socket.
   """
 end

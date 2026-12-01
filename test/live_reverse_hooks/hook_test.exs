@@ -1,7 +1,7 @@
 defmodule LiveReverseHooks.HookTest do
   use ExUnit.Case, async: true
 
-  alias LiveReverseHooks.Hook
+  alias LiveReverseHooks.{Hook, Names}
   alias Phoenix.LiveView.{Lifecycle, Socket}
 
   @defaults [key: :required, limit: 20, event: nil]
@@ -56,8 +56,63 @@ defmodule LiveReverseHooks.HookTest do
     end
   end
 
+  test "mount/2 claims the names and unmount/2 releases them" do
+    names = [assign: :cart, event: "add", stream: :items, upload: :photo, state: MyHook]
+    socket = Hook.mount(socket(), names)
+
+    assert Names.used(socket, :assign) == [:cart]
+    assert Names.used(socket, :stream) == [:items]
+    assert Names.used(socket, :upload) == [:photo]
+    assert Names.used(socket, :state) == [MyHook]
+
+    assert_raise ArgumentError, ~r/stream :items is already used/, fn ->
+      Hook.mount(socket, stream: :items)
+    end
+
+    assert_raise ArgumentError, ~r/state MyHook is already used/, fn ->
+      Hook.mount(socket, state: MyHook)
+    end
+
+    # a stream, an upload and an assign of the same name don't clash
+    assert %Socket{} = Hook.mount(socket, assign: :items, upload: :items, stream: :photo)
+
+    assert Hook.unmount(socket, names).private == socket().private |> Map.put(Names, [])
+  end
+
+  test "unmount/2 deletes the state of the state names" do
+    names = [assign: :cart, state: {MyHook, :a}, state: nil]
+
+    socket =
+      socket()
+      |> Hook.mount(names)
+      |> Hook.mount(state: {MyHook, :b})
+      |> Hook.put_state({MyHook, :a}, 1)
+      |> Hook.put_state({MyHook, :b}, 2)
+      |> Hook.unmount(names)
+
+    assert Hook.state(socket, {MyHook, :a}) == nil
+    assert Hook.state(socket, {MyHook, :b}) == 2
+    assert Names.used(socket, :state) == [{MyHook, :b}]
+  end
+
+  test "put_state/3 raises on an id that is not claimed" do
+    assert_raise ArgumentError, ~r/state MyHook is not claimed/, fn ->
+      Hook.put_state(socket(), MyHook, 1)
+    end
+
+    socket = socket() |> Hook.mount(state: MyHook) |> Hook.unmount(state: MyHook)
+
+    assert_raise ArgumentError, ~r/state MyHook is not claimed/, fn ->
+      Hook.put_state(socket, MyHook, 1)
+    end
+  end
+
   test "the state is kept by id" do
-    socket = socket() |> Hook.put_state({MyHook, :a}, 1) |> Hook.put_state({MyHook, :b}, 2)
+    socket =
+      socket()
+      |> Hook.mount(state: {MyHook, :a}, state: {MyHook, :b})
+      |> Hook.put_state({MyHook, :a}, 1)
+      |> Hook.put_state({MyHook, :b}, 2)
 
     assert Hook.state(socket, {MyHook, :a}) == 1
     assert Hook.state(socket, {MyHook, :b}) == 2
@@ -66,17 +121,18 @@ defmodule LiveReverseHooks.HookTest do
   end
 
   test "the state does not touch the private keys of the socket" do
-    socket = Hook.put_state(socket(), :lifecycle, :mine)
+    socket = socket() |> Hook.mount(state: :lifecycle) |> Hook.put_state(:lifecycle, :mine)
 
     assert %Lifecycle{} = socket.private.lifecycle
     assert Hook.state(socket, :lifecycle) == :mine
   end
 
   test "delete_state/2 removes the state" do
-    socket = socket() |> Hook.put_state(MyHook, 1) |> Hook.delete_state(MyHook)
+    mounted = Hook.mount(socket(), state: MyHook)
+    socket = mounted |> Hook.put_state(MyHook, 1) |> Hook.delete_state(MyHook)
 
     assert Hook.state(socket, MyHook) == nil
-    assert socket.private == socket().private
+    assert socket.private == mounted.private
     assert Hook.delete_state(socket, MyHook) == socket
   end
 end

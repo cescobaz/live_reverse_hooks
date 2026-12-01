@@ -1,7 +1,7 @@
 defmodule LiveReverseHooks.Hook do
   @moduledoc """
-  Functions for writing a hook: its options, the assigns it reads and the
-  state it keeps in the socket.
+  Functions for writing a hook: its options, its names, the assigns it
+  reads and the state it keeps in the socket.
 
       defmodule MyAppWeb.CartHook do
         use LiveReverse
@@ -13,27 +13,31 @@ defmodule LiveReverseHooks.Hook do
         @impl true
         def mount(arg, _params, _session, socket) do
           opts = Hook.validate!(arg, @defaults, __MODULE__)
-          {:cont, Hook.put_state(socket, {__MODULE__, opts.key}, :mounted)}
+          {:cont, socket |> Hook.mount(names(opts)) |> assign(opts.key, nil)}
         end
+
+        @impl true
+        def unmount(arg, socket),
+          do: Hook.unmount(socket, names(Hook.validate!(arg, @defaults, __MODULE__)))
 
         @impl true
         def handle_params(arg, _params, _uri, socket) do
           opts = Hook.validate!(arg, @defaults, __MODULE__)
           user = Hook.assign!(socket, opts.user_key, __MODULE__)
+          socket = Hook.put_state(socket, {__MODULE__, opts.key}, user.id)
           {:cont, assign(socket, opts.key, Carts.get(user))}
         end
 
-        @impl true
-        def unmount(arg, socket) do
-          opts = Hook.validate!(arg, @defaults, __MODULE__)
-          Hook.delete_state(socket, {__MODULE__, opts.key})
-        end
+        defp names(opts),
+          do: [assign: opts.key, event: "add_to_cart", state: {__MODULE__, opts.key}]
       end
 
   `hook` is the module of the hook: it is named in the error messages.
   """
 
   import Phoenix.LiveView, only: [put_private: 3]
+
+  alias LiveReverseHooks.Names
 
   @doc """
   Returns the options of a hook as a map: `arg` (the `on_mount` argument,
@@ -72,6 +76,25 @@ defmodule LiveReverseHooks.Hook do
   end
 
   @doc """
+  Claims `names`, the names of a hook, as `LiveReverseHooks.Names.claim!/2`
+  does: it raises `ArgumentError` when another hook uses one of them.
+
+  A `{:state, id}` name is an id of `put_state/3`.
+
+      Hook.mount(socket, assign: :cart, event: "add_to_cart", state: {MyHook, :cart})
+  """
+  def mount(socket, names), do: Names.claim!(socket, names)
+
+  @doc """
+  Releases `names`, claimed by `mount/2`, and deletes the state of its
+  `{:state, id}` names.
+  """
+  def unmount(socket, names) do
+    socket = for {:state, id} <- names, id != nil, reduce: socket, do: (s -> delete_state(s, id))
+    Names.release(socket, names)
+  end
+
+  @doc """
   Returns the assign `key`. Raises `ArgumentError` when it is missing.
   """
   def assign!(socket, key, hook) do
@@ -105,8 +128,18 @@ defmodule LiveReverseHooks.Hook do
   @doc """
   Stores `state` in the socket as `id`, any term. It is not an assign:
   it is not rendered and a change of it is not tracked.
+
+  Raises `ArgumentError` when `{:state, id}` is not a claimed name, see
+  `mount/2`.
   """
-  def put_state(socket, id, state), do: put_private(socket, private_key(id), state)
+  def put_state(socket, id, state) do
+    unless id in Names.used(socket, :state) do
+      raise ArgumentError,
+            "state #{inspect(id)} is not claimed: pass state: #{inspect(id)} to Hook.mount/2"
+    end
+
+    put_private(socket, private_key(id), state)
+  end
 
   @doc """
   Removes the state stored as `id`.

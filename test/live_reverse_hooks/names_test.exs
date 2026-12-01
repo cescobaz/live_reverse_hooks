@@ -35,6 +35,12 @@ defmodule LiveReverseHooks.NamesTest do
     end
   end
 
+  test "claim!/2 raises on an unknown kind" do
+    assert_raise ArgumentError, ~r/unknown kind :events/, fn ->
+      Names.claim!(socket(), events: "add")
+    end
+  end
+
   test "claim!/2 skips the nil names" do
     socket = Names.claim!(socket(), assign: :cart, event: nil)
     socket = Names.claim!(socket, assign: :other, event: nil)
