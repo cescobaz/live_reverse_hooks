@@ -15,27 +15,30 @@ defmodule DemoWeb.Words.WordResetHook do
   """
   use LiveReverse
   alias Demo.Words
+  alias LiveReverseHooks.Hook
 
   @defaults [user_key: :user_id, event: "reset"]
 
   @impl true
   def mount(arg, _params, _session, socket) do
-    _opts = opts(arg)
-    {:cont, socket}
+    {:cont, Hook.mount(socket, names(opts(arg)))}
   end
+
+  @impl true
+  def unmount(arg, socket), do: Hook.unmount(socket, names(opts(arg)))
 
   @impl true
   def handle_event(arg, event, _payload, socket) do
     opts = opts(arg)
 
-    if event == opts[:event] do
-      :ok = Words.reset_user(socket.assigns[opts[:user_key]])
+    if event == opts.event do
+      :ok = Words.reset_user(Hook.assign!(socket, opts.user_key, __MODULE__))
       {:halt, socket}
     else
       {:cont, socket}
     end
   end
 
-  defp opts(:default), do: @defaults
-  defp opts(opts) when is_list(opts), do: Keyword.validate!(opts, @defaults)
+  defp names(opts), do: [event: opts.event]
+  defp opts(arg), do: Hook.validate!(arg, @defaults, __MODULE__)
 end

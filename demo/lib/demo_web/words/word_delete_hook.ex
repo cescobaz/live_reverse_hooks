@@ -17,23 +17,26 @@ defmodule DemoWeb.Words.WordDeleteHook do
   """
   use LiveReverse
   alias Demo.Words
+  alias LiveReverseHooks.Hook
 
   @defaults [user_key: :user_id, event: "delete", event_id_path: "id"]
 
   @impl true
   def mount(arg, _params, _session, socket) do
-    _opts = opts(arg)
-    {:cont, socket}
+    {:cont, Hook.mount(socket, names(opts(arg)))}
   end
+
+  @impl true
+  def unmount(arg, socket), do: Hook.unmount(socket, names(opts(arg)))
 
   @impl true
   def handle_event(arg, event, payload, socket) do
     opts = opts(arg)
 
-    if event == opts[:event] do
-      with id when is_binary(id) <- get_in(payload, List.wrap(opts[:event_id_path])),
+    if event == opts.event do
+      with id when is_binary(id) <- get_in(payload, List.wrap(opts.event_id_path)),
            {id, ""} <- Integer.parse(id) do
-        Words.delete(%{user_id: socket.assigns[opts[:user_key]], id: id})
+        Words.delete(%{user_id: Hook.assign!(socket, opts.user_key, __MODULE__), id: id})
       end
 
       {:halt, socket}
@@ -42,6 +45,6 @@ defmodule DemoWeb.Words.WordDeleteHook do
     end
   end
 
-  defp opts(:default), do: @defaults
-  defp opts(opts) when is_list(opts), do: Keyword.validate!(opts, @defaults)
+  defp names(opts), do: [event: opts.event]
+  defp opts(arg), do: Hook.validate!(arg, @defaults, __MODULE__)
 end

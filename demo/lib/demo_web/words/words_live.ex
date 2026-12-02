@@ -20,6 +20,9 @@ defmodule DemoWeb.Words.WordsLive do
   # well be a dedicated module in its own file, like the hooks in
   # DemoWeb.Words, mounted with `on_mount`.
   LiveReverse.inline BuildQuery do
+    # Defines the mount/4 and unmount/2 that claim and release the name.
+    use LiveReverseHooks.Hook, names: [assign: :query]
+
     @impl true
     def handle_params(_arg, _params, _uri, socket) do
       query = %{

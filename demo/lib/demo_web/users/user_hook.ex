@@ -12,15 +12,21 @@ defmodule DemoWeb.Users.UserHook do
       `"user_id"`.
   """
   use LiveReverse
+  alias LiveReverseHooks.Hook
 
   @defaults [key: :user_id, session_key: "user_id"]
 
   @impl true
   def mount(arg, _params, session, socket) do
     opts = opts(arg)
-    {:cont, assign(socket, opts[:key], Map.fetch!(session, opts[:session_key]))}
+    user_id = Map.fetch!(session, opts.session_key)
+    {:cont, socket |> Hook.mount(names(opts)) |> assign(opts.key, user_id)}
   end
 
-  defp opts(:default), do: @defaults
-  defp opts(opts) when is_list(opts), do: Keyword.validate!(opts, @defaults)
+  @impl true
+  def unmount(arg, socket), do: Hook.unmount(socket, names(opts(arg)))
+
+  defp names(opts), do: [assign: opts.key]
+
+  defp opts(arg), do: Hook.validate!(arg, @defaults, __MODULE__)
 end

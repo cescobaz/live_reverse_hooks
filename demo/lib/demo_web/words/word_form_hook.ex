@@ -20,6 +20,7 @@ defmodule DemoWeb.Words.WordFormHook do
   """
   use LiveReverse
   alias Demo.Words
+  alias LiveReverseHooks.Hook
 
   @defaults [
     user_key: :user_id,
@@ -31,19 +32,23 @@ defmodule DemoWeb.Words.WordFormHook do
   @impl true
   def mount(arg, _params, _session, socket) do
     opts = opts(arg)
-    {:cont, assign_form(socket, opts, %{"text" => ""})}
+    {:cont, socket |> Hook.mount(names(opts)) |> assign_form(opts, %{"text" => ""})}
   end
+
+  @impl true
+  def unmount(arg, socket), do: Hook.unmount(socket, names(opts(arg)))
 
   @impl true
   def handle_event(arg, event, params, socket) do
     opts = opts(arg)
 
     cond do
-      event == opts[:validate_event] ->
+      event == opts.validate_event ->
         {:halt, assign_form(socket, opts, params)}
 
-      event == opts[:submit_event] ->
-        attrs = %{user_id: socket.assigns[opts[:user_key]], text: params["text"]}
+      event == opts.submit_event ->
+        user_id = Hook.assign!(socket, opts.user_key, __MODULE__)
+        attrs = %{user_id: user_id, text: params["text"]}
 
         case Words.create(attrs) do
           {:ok, _word} ->
@@ -60,8 +65,10 @@ defmodule DemoWeb.Words.WordFormHook do
   end
 
   defp assign_form(socket, opts, params, errors \\ []),
-    do: assign(socket, opts[:form_key], Phoenix.Component.to_form(params, errors: errors))
+    do: assign(socket, opts.form_key, Phoenix.Component.to_form(params, errors: errors))
 
-  defp opts(:default), do: @defaults
-  defp opts(opts) when is_list(opts), do: Keyword.validate!(opts, @defaults)
+  defp names(opts),
+    do: [assign: opts.form_key, event: opts.validate_event, event: opts.submit_event]
+
+  defp opts(arg), do: Hook.validate!(arg, @defaults, __MODULE__)
 end

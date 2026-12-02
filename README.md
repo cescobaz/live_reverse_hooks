@@ -148,6 +148,63 @@ end
 
 See the module docs for the details.
 
+## Write your own hook
+
+`LiveReverseHooks.Hook` is the toolbox the hooks above are built with.
+Use it to write a hook that plays well with the others.
+
+- Read the `on_mount` options with `validate!/3`: you get a map, with
+  your defaults filled in. An unknown or missing option raises.
+- Claim the names your hook uses (assigns, events, state) with `mount/2`,
+  give them back with `unmount/2`. A name used by another hook raises.
+- Read an assign set by another hook with `assign!/3`. If it is missing,
+  the error tells to mount that hook first.
+- Keep private data in the socket with `put_state/3` and `state/3`. It is
+  not an assign, so it is not rendered.
+
+```elixir
+defmodule MyAppWeb.CartHook do
+  use LiveReverse
+  alias LiveReverseHooks.Hook
+
+  @defaults [key: :cart, user_key: :required]
+
+  @impl true
+  def mount(arg, _params, _session, socket) do
+    opts = Hook.validate!(arg, @defaults, __MODULE__)
+    {:cont, socket |> Hook.mount(names(opts)) |> assign(opts.key, nil)}
+  end
+
+  @impl true
+  def unmount(arg, socket),
+    do: Hook.unmount(socket, names(Hook.validate!(arg, @defaults, __MODULE__)))
+
+  @impl true
+  def handle_params(arg, _params, _uri, socket) do
+    opts = Hook.validate!(arg, @defaults, __MODULE__)
+    user = Hook.assign!(socket, opts.user_key, __MODULE__)
+    {:cont, assign(socket, opts.key, MyApp.Carts.get(user))}
+  end
+
+  defp names(opts), do: [assign: opts.key]
+end
+```
+
+Then mount it: `on_mount {MyAppWeb.CartHook, user_key: :current_user}`.
+
+No options, always the same names? `use LiveReverseHooks.Hook` writes
+`mount` and `unmount` for you:
+
+```elixir
+LiveReverse.inline MakeQuery do
+  use LiveReverseHooks.Hook, names: [assign: :query]
+
+  @impl true
+  def handle_params(_arg, params, _uri, socket),
+    do: {:cont, assign(socket, :query, params["q"])}
+end
+```
+
 ## Installation
 
 Add `live_reverse_hooks` to your dependencies in `mix.exs`:
